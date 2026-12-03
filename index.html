@@ -50,7 +50,7 @@ const bind=(id,fn)=>{const e=document.getElementById(id);e.onpointerdown=v=>{v.p
 bind('bl',v=>K.l=v);bind('br',v=>K.r=v);bind('bj',v=>{if(v)jmp()});
 onkeydown=e=>{if(e.code=='Space')e.preventDefault();if(e.code=='ArrowLeft'||e.code=='KeyA')K.l=1;if(e.code=='ArrowRight'||e.code=='KeyD')K.r=1;if((e.code=='Space'||e.code=='ArrowUp'||e.code=='KeyW')&&!e.repeat)jmp()};
 onkeyup=e=>{if(e.code=='ArrowLeft'||e.code=='KeyA')K.l=0;if(e.code=='ArrowRight'||e.code=='KeyD')K.r=0};
-function jmp(){if(p.j>0){p.vy=-430;p.fl=0;p.j--;if(p.j==0){p.sp=1;sfx(380,820)}else sfx(240,560)}}
+function jmp(){if(p.j>0){p.vy=-430;p.fl=0;p.j--;if(p.j==0){p.sp=1;p.a=0;sfx(380,820)}else sfx(240,560)}}
 function spawnChunk(){
   const w=Math.max(130,300-Math.random()*130),sp=Math.random()<.28;
   genY=Math.max(170,Math.min(450,genY+(sp?90:(Math.random()-.52)*150)));
@@ -102,7 +102,7 @@ function loop(now){
   p.m=Math.max(p.m,Math.floor((p.x-90)/32));
   if(p.m>35){erX=Math.max(erX+(190+Math.min(130,p.m*.22))*dt,p.x-520);if(p.x-erX<115){die();requestAnimationFrame(loop);return}}
   for(let i=0;i<plats.length;i++){const b=plats[i];if(p.vy>=0&&Math.abs(p.x-b[0])<=b[2]/2+10&&py+38<=b[1]-6&&p.y+38>=b[1]-8){p.y=b[1]-46;p.vy=0;p.fl=1;p.j=2;p.sp=0}}
-  for(let i=0;i<springs.length;i++){const s=springs[i];if(Math.abs(p.x-s[0])<26&&Math.abs(p.y+20-s[1])<24){p.vy=-720;p.j=1;p.sp=1;sfx(350,880)}}
+  for(let i=0;i<springs.length;i++){const s=springs[i];if(Math.abs(p.x-s[0])<26&&Math.abs(p.y+20-s[1])<24){p.vy=-720;p.j=1;p.sp=1;p.a=0;sfx(350,880)}}
   for(let i=0;i<spikes.length;i++){const s=spikes[i];if(Math.abs(p.x-s[0])<30&&Math.abs(p.y+20-s[1])<18){die();requestAnimationFrame(loop);return}}
   if(p.y>900){die();requestAnimationFrame(loop);return}
   document.getElementById('st').textContent=`${p.m} м`;
@@ -119,8 +119,8 @@ function loop(now){
   x.strokeStyle=P;x.lineWidth=4;plats.forEach((b,idx)=>{x.beginPath();x.moveTo(b[0]-b[2]/2+wbl(idx),b[1]-8+wbl(idx+1));x.lineTo(b[0]+b[2]/2+wbl(idx+2),b[1]-8+wbl(idx+3));x.stroke()});
   x.strokeStyle=G;x.lineWidth=3;springs.forEach((s,idx)=>{x.strokeRect(s[0]-14+wbl(idx+4),s[1]-6+wbl(idx+5),28,14)});
   x.strokeStyle=R;x.lineWidth=3.5;spikes.forEach((s,idx)=>{x.beginPath();[-24,-12,0,12,24].forEach((o,i)=>{const px=s[0]+o+wbl(idx+i),py=s[1]+(i%2?-10:8)+wbl(idx+i+9);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()});
-if(p.m>35){x.fillStyle='rgba(217,38,38,.32)';x.fillRect(erX-3000,p.y-3000,3110,6000);x.beginPath();x.moveTo(erX+110,p.y-3000);x.lineTo(erX+110,p.y+3000);x.stroke()}
-  x.save();x.translate(p.x,p.y);if(p.sp){p.a+=dt*14;x.rotate(p.a*p.d)}else x.rotate(p.vx?.14*p.d:0);x.scale(p.d,1);
+  if(p.m>35){x.fillStyle='rgba(217,38,38,.32)';x.fillRect(erX-3000,p.y-3000,3110,6000);x.beginPath();x.moveTo(erX+110,p.y-3000);x.lineTo(erX+110,p.y+3000);x.stroke()}
+  x.save();x.translate(p.x,p.y);if(p.sp){p.a+=dt*16;if(p.a>=6.283){p.sp=0;p.a=0}else x.rotate(p.a*p.d)}else x.rotate(p.vx?.14*p.d:0);x.scale(p.d,1);
   x.strokeStyle=P;x.lineWidth=4;x.beginPath();x.arc(wbl(1),-26+wbl(2),9,0,7);x.moveTo(wbl(3),-17+wbl(4));x.lineTo(wbl(5),8);
   const seg=(a,b,d,k)=>{x.moveTo(a[0],a[1]);x.lineTo(b[0]+wbl(k),b[1]+wbl(k+1));x.lineTo(d[0]+wbl(k+2),d[1]+wbl(k+3))},t=t0*15,s1=Math.sin(t),c1=Math.cos(t),s2=Math.sin(t+3.14),c2=Math.cos(t+3.14);
   if(p.sp){seg([0,8],[10,14],[2,24],10);seg([0,8],[12,12],[4,22],14);seg([0,-11],[7,-8],[9,4],18);seg([0,-11],[9,-8],[11,4],22)}
