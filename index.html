@@ -1,35 +1,90 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Игра — Мини-проекты</title>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Бегуноид</title>
 <style>
-*{box-sizing:border-box}
-body{font-family:system-ui,-apple-system,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;padding:16px;background:#0f172a;color:#f8fafc}
-.card{background:#1e293b;padding:2.25rem 2rem;border-radius:18px;border:1px solid #334155;box-shadow:0 20px 40px rgba(0,0,0,.35);width:100%;max-width:420px;text-align:center}
-.badge{display:inline-block;padding:4px 12px;font-size:.75rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#38bdf8;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.25);border-radius:999px;margin-bottom:1rem}
-h1{margin:0 0 .6rem;font-size:1.75rem;font-weight:700;letter-spacing:-.01em}
-p{margin:0 0 1.75rem;color:#94a3b8;font-size:.95rem;line-height:1.55}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:.95rem 1rem;font-size:.95rem;font-weight:600;border-radius:12px;cursor:pointer;text-decoration:none;border:1px solid #334155;background:#0f172a;color:#e2e8f0;transition:background .2s,border-color .2s,transform .1s}
-.btn:hover{background:#172033;border-color:#475569}
-.btn:active{transform:scale(.98)}
-.btn-primary{background:#facc15;color:#0f172a;border-color:#facc15}
-.btn-primary:hover{background:#fde047;border-color:#fde047}
+  *{box-sizing:border-box;user-select:none;touch-action:none}
+  body{margin:0;overflow:hidden;background:#fdfbf7;font-family:sans-serif}
+  canvas{display:block;width:100vw;height:100vh}
+  #hud{position:fixed;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;color:#1a3a8a;font:bold 20px sans-serif;pointer-events:none}
+  #swp{pointer-events:auto;border:2px solid #1a3a8a;background:rgba(237,245,255,.8);color:#1a3a8a;border-radius:6px;padding:4px 10px;font:bold 16px sans-serif;cursor:pointer}
+  .tb{position:fixed;bottom:18px;width:72px;height:72px;border-radius:50%;border:3px solid #1a3a8a;background:rgba(237,245,255,.5);color:#1a3a8a;font:bold 28px sans-serif;display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
-<div class="card">
-<div class="badge">Мини-игры</div>
-<h1>Игра</h1>
-<p>Выберите мини-игру для запуска.</p>
-<div class="actions">
-<a href="game.html" class="btn btn-primary">⭐ Ловец звёзд</a>
-<a href="page2.html" class="btn">🐍 Змейка</a>
-<a href="page3.html" class="btn">🔢 2048</a>
-<a href="page4.html" class="btn">🎯 Рогатка</a>
-</div>
-</div>
+<canvas id="c"></canvas>
+<div id="hud"><span id="st">0 м</span><button id="swp">⇄ Кнопки</button><span id="rec">Рекорд: 0 м</span></div>
+<div class="tb" id="bl">◀</div><div class="tb" id="br">▶</div><div class="tb" id="bj">▲</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),P='#1a3a8a',R='#d92626',G='#1e8449',AC=window.AudioContext||window.webkitAudioContext;
+let W,H,ac=null,K={l:0,r:0},t0=0,p,plats,spikes,springs,genX,genY,erX,bestM=+(localStorage.bg_m||0),swapped=!!+localStorage.bg_sw;
+const rsz=()=>{W=c.width=innerWidth;H=c.height=innerHeight};onresize=rsz;rsz();
+const wbl=(s)=>Math.sin(s*12.98+Math.floor(t0*8)*78.23)*0.4;
+const sfx=(f1,f2,d=.14)=>{if(!ac)ac=new AC();if(ac.state=='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='square';o.frequency.setValueAtTime(f1,t);o.frequency.linearRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.07,t);g.gain.linearRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)};
+function applyBtns(){
+  const bl=document.getElementById('bl'),br=document.getElementById('br'),bj=document.getElementById('bj');
+  if(swapped){bj.style.cssText='left:16px;right:auto';bl.style.cssText='right:102px;left:auto';br.style.cssText='right:16px;left:auto'}
+  else{bl.style.cssText='left:16px;right:auto';br.style.cssText='left:102px;right:auto';bj.style.cssText='right:16px;left:auto'}
+}
+applyBtns();
+document.getElementById('swp').onclick=()=>{swapped=!swapped;localStorage.bg_sw=+swapped;applyBtns()};
+const bind=(id,fn)=>{const e=document.getElementById(id);e.onpointerdown=v=>{v.preventDefault();fn(1)};e.onpointerup=e.onpointercancel=v=>{v.preventDefault();fn(0)}};
+bind('bl',v=>K.l=v);bind('br',v=>K.r=v);bind('bj',v=>{if(v)jmp()});
+onkeydown=e=>{if(e.code=='ArrowLeft'||e.code=='KeyA')K.l=1;if(e.code=='ArrowRight'||e.code=='KeyD')K.r=1;if((e.code=='Space'||e.code=='ArrowUp'||e.code=='KeyW')&&!e.repeat)jmp()};
+onkeyup=e=>{if(e.code=='ArrowLeft'||e.code=='KeyA')K.l=0;if(e.code=='ArrowRight'||e.code=='KeyD')K.r=0};
+function jmp(){if(p.j>0){p.vy=-430;p.fl=0;p.j--;if(p.j==0){p.sp=1;sfx(380,820)}else sfx(240,560)}}
+function spawnChunk(){
+  const w=Math.max(130,300-Math.random()*130),sp=Math.random()<.28;
+  genY=Math.max(170,Math.min(450,genY+(sp?90:(Math.random()-.52)*150)));
+  genX+=120+w/2+Math.random()*70;plats.push([genX,genY,w]);
+  if(sp){springs.push([genX+w/2-28,genY-16]);genY-=150}
+  else if(w>220)spikes.push([genX,genY-16]);
+  genX+=w/2;
+}
+function init(){
+  t0=0;p={x:90,y:350,vx:0,vy:0,fl:0,d:1,j:2,sp:0,a:0,m:0};
+  plats=[[220,450,420]];spikes=[];springs=[];genX=430;genY=420;erX=-450;
+  for(let i=0;i<10;i++)spawnChunk();
+}
+function die(){
+  sfx(320,90,.28);
+  if(p.m>bestM){bestM=p.m;localStorage.bg_m=bestM}
+  init();
+}
+function loop(now){
+  const dt=Math.min(.05,(now-(loop.t||now))/1e3);loop.t=now;t0+=dt;
+  while(genX<p.x+1600)spawnChunk();
+  if(plats.length>25){plats.shift();if(spikes[0]&&spikes[0][0]<p.x-800)spikes.shift();if(springs[0]&&springs[0][0]<p.x-800)springs.shift()}
+  p.vx=(K.r-K.l)*380;if(p.vx)p.d=Math.sign(p.vx);
+  const py=p.y;p.vy+=980*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.fl=0;
+  p.m=Math.max(p.m,Math.floor((p.x-90)/32));
+  if(p.m>35){erX=Math.max(erX+(190+Math.min(130,p.m*.22))*dt,p.x-520);if(p.x-erX<115){die();return}}
+  plats.forEach(b=>{if(p.vy>=0&&Math.abs(p.x-b[0])<=b[2]/2+10&&py+38<=b[1]-6&&p.y+38>=b[1]-8){p.y=b[1]-46;p.vy=0;p.fl=1;p.j=2;p.sp=0}});
+  springs.forEach(s=>{if(Math.abs(p.x-s[0])<26&&Math.abs(p.y+20-s[1])<24){p.vy=-720;p.j=1;p.sp=1;sfx(350,880)}});
+  spikes.forEach(s=>{if(Math.abs(p.x-s[0])<30&&Math.abs(p.y+20-s[1])<18)die()});
+  if(p.y>900)die();
+  document.getElementById('st').textContent=`${p.m} м`;
+  document.getElementById('rec').textContent=`Рекорд: ${Math.max(bestM,p.m)} м`;
+  const z=Math.max(1.2,Math.min(2,W/640)),cx=p.x-W/z*.4,cy=p.y-H/z*.52;
+  x.fillStyle='#fdfbf7';x.fillRect(0,0,W,H);x.strokeStyle='#cde0f5';x.lineWidth=1;x.beginPath();
+  const st=32*z;for(let i=((-cx*z)%st+st)%st;i<W;i+=st){x.moveTo(i,0);x.lineTo(i,H)}
+  for(let i=((-cy*z)%st+st)%st;i<H;i+=st){x.moveTo(0,i);x.lineTo(W,i)}x.stroke();
+  x.save();x.scale(z,z);x.translate(-cx,-cy);x.lineCap='round';x.lineJoin='round';
+  x.strokeStyle=P;x.lineWidth=4;plats.forEach((b,idx)=>{x.beginPath();x.moveTo(b[0]-b[2]/2+wbl(idx),b[1]-8+wbl(idx+1));x.lineTo(b[0]+b[2]/2+wbl(idx+2),b[1]-8+wbl(idx+3));x.stroke()});
+  x.strokeStyle=G;x.lineWidth=3;springs.forEach((s,idx)=>{x.strokeRect(s[0]-14+wbl(idx+4),s[1]-6+wbl(idx+5),28,14)});
+  x.strokeStyle=R;x.lineWidth=3.5;spikes.forEach((s,idx)=>{x.beginPath();[-24,-12,0,12,24].forEach((o,i)=>{const px=s[0]+o+wbl(idx+i),py=s[1]+(i%2?-10:8)+wbl(idx+i+9);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()});
+  if(p.m>35){x.fillStyle='rgba(217,38,38,.32)';x.fillRect(erX-110,p.y-700,220,1400);x.beginPath();x.moveTo(erX+110,p.y-700);x.lineTo(erX+110,p.y+700);x.stroke()}
+  x.save();x.translate(p.x,p.y);if(p.sp){p.a+=dt*14;x.rotate(p.a*p.d)}else x.rotate(p.vx?.14*p.d:0);x.scale(p.d,1);
+  x.strokeStyle=P;x.lineWidth=4;x.beginPath();x.arc(wbl(1),-26+wbl(2),9,0,7);x.moveTo(wbl(3),-17+wbl(4));x.lineTo(wbl(5),8);
+  const seg=(a,b,d,k)=>{x.moveTo(a[0],a[1]);x.lineTo(b[0]+wbl(k),b[1]+wbl(k+1));x.lineTo(d[0]+wbl(k+2),d[1]+wbl(k+3))},t=t0*15,s1=Math.sin(t),c1=Math.cos(t),s2=Math.sin(t+3.14),c2=Math.cos(t+3.14);
+  if(p.sp){seg([0,8],[10,14],[2,24],10);seg([0,8],[12,12],[4,22],14);seg([0,-11],[7,-8],[9,4],18);seg([0,-11],[9,-8],[11,4],22)}
+  else if(!p.fl){seg([0,8],[4,21],[-6,33],10);seg([0,8],[12,18],[7,31],14);seg([0,-11],[-9,-16],[-14,-22],18);seg([0,-11],[9,-16],[14,-24],22)}
+  else if(p.vx){seg([0,8],[s1*9+4,23-Math.max(0,c1)*4],[s1*14-Math.max(0,c1)*4,38-Math.max(0,c1)*6],10);seg([0,8],[s2*9+4,23-Math.max(0,c2)*4],[s2*14-Math.max(0,c2)*4,38-Math.max(0,c2)*6],14);seg([0,-11],[s2*7-2,-2],[s2*11+3,4],18);seg([0,-11],[s1*7-2,-2],[s1*11+3,4],22)}
+  else{seg([0,8],[-2,23],[-4,38],10);seg([0,8],[4,23],[4,38],14);seg([0,-11],[-6,-2],[-8,8],18);seg([0,-11],[6,-2],[8,8],22)}
+  x.stroke();x.restore();x.restore();requestAnimationFrame(loop);
+}
+init();requestAnimationFrame(loop);
+</script>
 </body>
 </html>
