@@ -8,17 +8,17 @@
   body{margin:0;overflow:hidden;background:#fdfbf7;font-family:sans-serif}
   canvas{display:block;width:100vw;height:100vh}
   #hud{position:fixed;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;color:#1a3a8a;font:bold 20px sans-serif;pointer-events:none}
-  #swp{pointer-events:auto;border:2px solid #1a3a8a;background:rgba(237,245,255,.8);color:#1a3a8a;border-radius:6px;padding:4px 10px;font:bold 16px sans-serif;cursor:pointer}
+  .hbtn{pointer-events:auto;border:2px solid #1a3a8a;background:rgba(237,245,255,.8);color:#1a3a8a;border-radius:6px;padding:4px 10px;font:bold 16px sans-serif;cursor:pointer}
   .tb{position:fixed;bottom:18px;width:72px;height:72px;border-radius:50%;border:3px solid #1a3a8a;background:rgba(237,245,255,.5);color:#1a3a8a;font:bold 28px sans-serif;display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud"><span id="st">0 м</span><button id="swp">⇄ Кнопки</button><span id="rec">Рекорд: 0 м</span></div>
+<div id="hud"><span id="st">0 м</span><div style="display:flex;gap:8px"><button class="hbtn" id="swp">⇄ Кнопки</button><button class="hbtn" id="zm">🔍 1.0x</button></div><span id="rec">Рекорд: 0 м</span></div>
 <div class="tb" id="bl">◀</div><div class="tb" id="br">▶</div><div class="tb" id="bj">▲</div>
 <script>
-const c=document.getElementById('c'),x=c.getContext('2d'),P='#1a3a8a',R='#d92626',G='#1e8449',AC=window.AudioContext||window.webkitAudioContext;
-let W,H,ac=null,K={l:0,r:0},t0=0,p,plats,spikes,springs,genX,genY,erX,bestM=+(localStorage.bg_m||0),swapped=!!+localStorage.bg_sw;
+const c=document.getElementById('c'),x=c.getContext('2d'),P='#1a3a8a',R='#d92626',G='#1e8449',AC=window.AudioContext||window.webkitAudioContext,ZOOMS=[0.8,1.0,1.3];
+let W,H,ac=null,K={l:0,r:0},t0=0,p,plats,spikes,springs,genX,genY,erX,bestM=+(localStorage.bg_m||0),swapped=!!+localStorage.bg_sw,zIdx=+(localStorage.bg_z||1)%3;
 const rsz=()=>{W=c.width=innerWidth;H=c.height=innerHeight};onresize=rsz;rsz();
 const wbl=(s)=>Math.sin(s*12.98+Math.floor(t0*8)*78.23)*0.4;
 const sfx=(f1,f2,d=.14)=>{if(!ac)ac=new AC();if(ac.state=='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='square';o.frequency.setValueAtTime(f1,t);o.frequency.linearRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.07,t);g.gain.linearRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)};
@@ -28,6 +28,8 @@ function applyBtns(){
   else{bl.style.cssText='left:16px;right:auto';br.style.cssText='left:102px;right:auto';bj.style.cssText='right:16px;left:auto'}
 }
 applyBtns();
+document.getElementById('zm').textContent=`🔍 ${ZOOMS[zIdx].toFixed(1)}x`;
+document.getElementById('zm').onclick=()=>{zIdx=(zIdx+1)%3;localStorage.bg_z=zIdx;document.getElementById('zm').textContent=`🔍 ${ZOOMS[zIdx].toFixed(1)}x`};
 document.getElementById('swp').onclick=()=>{swapped=!swapped;localStorage.bg_sw=+swapped;applyBtns()};
 const bind=(id,fn)=>{const e=document.getElementById(id);e.onpointerdown=v=>{v.preventDefault();fn(1)};e.onpointerup=e.onpointercancel=v=>{v.preventDefault();fn(0)}};
 bind('bl',v=>K.l=v);bind('br',v=>K.r=v);bind('bj',v=>{if(v)jmp()});
@@ -66,7 +68,7 @@ function loop(now){
   if(p.y>900)die();
   document.getElementById('st').textContent=`${p.m} м`;
   document.getElementById('rec').textContent=`Рекорд: ${Math.max(bestM,p.m)} м`;
-  const z=Math.max(1.2,Math.min(2,W/640)),cx=p.x-W/z*.4,cy=p.y-H/z*.52;
+  const z=Math.max(.9,Math.min(2.6,(W/640)*ZOOMS[zIdx])),cx=p.x-W/z*.4,cy=p.y-H/z*.52;
   x.fillStyle='#fdfbf7';x.fillRect(0,0,W,H);x.strokeStyle='#cde0f5';x.lineWidth=1;x.beginPath();
   const st=32*z;for(let i=((-cx*z)%st+st)%st;i<W;i+=st){x.moveTo(i,0);x.lineTo(i,H)}
   for(let i=((-cy*z)%st+st)%st;i<H;i+=st){x.moveTo(0,i);x.lineTo(W,i)}x.stroke();
