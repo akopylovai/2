@@ -2,25 +2,39 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#fdfbf7"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Бегуноид</title>
 <style>
   *{box-sizing:border-box;user-select:none;touch-action:none}
   body{margin:0;overflow:hidden;background:#fdfbf7;font-family:sans-serif}
   canvas{display:block;width:100vw;height:100vh}
   #hud{position:fixed;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;color:#1a3a8a;font:bold 20px sans-serif;pointer-events:none}
-  .hbtn{pointer-events:auto;border:2px solid #1a3a8a;background:rgba(237,245,255,.8);color:#1a3a8a;border-radius:6px;padding:4px 10px;font:bold 16px sans-serif;cursor:pointer}
-  .tb{position:fixed;bottom:18px;width:72px;height:72px;border-radius:50%;border:3px solid #1a3a8a;background:rgba(237,245,255,.5);color:#1a3a8a;font:bold 28px sans-serif;display:flex;align-items:center;justify-content:center}
+  .hbtn{pointer-events:auto;border:2px solid #1a3a8a;background:rgba(237,245,255,.85);color:#1a3a8a;border-radius:6px;padding:4px 10px;font:bold 15px sans-serif;cursor:pointer}
+  #inst{display:none;background:#1a3a8a;color:#fdfbf7}
+  .tb{position:fixed;bottom:18px;width:72px;height:72px;border-radius:50%;border:3px solid #1a3a8a;background:rgba(237,245,255,.55);color:#1a3a8a;font:bold 28px sans-serif;display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud"><span id="st">0 м</span><div style="display:flex;gap:8px"><button class="hbtn" id="swp">⇄ Кнопки</button><button class="hbtn" id="zm">🔍 1.0x</button></div><span id="rec">Рекорд: 0 м</span></div>
+<div id="hud"><span id="st">0 м</span><div style="display:flex;gap:6px"><button class="hbtn" id="inst">📲 Установить</button><button class="hbtn" id="swp">⇄ Кнопки</button><button class="hbtn" id="zm">🔍 1.0x</button></div><span id="rec">Рекорд: 0 м</span></div>
 <div class="tb" id="bl">◀</div><div class="tb" id="br">▶</div><div class="tb" id="bj">▲</div>
 <script>
-const c=document.getElementById('c'),x=c.getContext('2d'),P='#1a3a8a',R='#d92626',G='#1e8449',AC=window.AudioContext||window.webkitAudioContext,ZOOMS=[0.8,1.0,1.3];
-let W,H,ac=null,K={l:0,r:0},t0=0,p,plats,spikes,springs,genX,genY,erX,bestM=+(localStorage.bg_m||0),swapped=!!+localStorage.bg_sw,zIdx=+(localStorage.bg_z||1)%3;
+const svgIcon=`<svg xmlns="http://w3.org" viewBox="0 0 128 128"><rect width="128" height="128" fill="#fdfbf7"/><path d="M0 32h128M0 64h128M0 96h128M32 0v128M64 0v128M96 0v128" stroke="#cde0f5" stroke-width="2"/><path d="M24 0v128" stroke="#e57373" stroke-width="2"/><path d="M26 98h76" stroke="#1a3a8a" stroke-width="4" stroke-linecap="round"/><circle cx="62" cy="44" r="8" fill="none" stroke="#1a3a8a" stroke-width="4"/><path d="M61 52l-3 22 14 10 8 12M58 74l-11 12-8 9M60 58l12 7 8-7M60 58l-12 8-5 8" fill="none" stroke="#1a3a8a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const iconUrl='data:image/svg+xml;base64,'+btoa(svgIcon);
+const manifest={name:'Бегуноид',short_name:'Бегуноид',start_url:location.href,display:'standalone',orientation:'landscape',background_color:'#fdfbf7',theme_color:'#fdfbf7',icons:[{src:iconUrl,sizes:'512x512',type:'image/svg+xml',purpose:'any maskable'}]};
+const mLink=document.createElement('link');mLink.rel='manifest';mLink.href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify(manifest));document.head.appendChild(mLink);
+let defPrompt=null;const instBtn=document.getElementById('inst');
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();defPrompt=e;instBtn.style.display='inline-block'});
+instBtn.onclick=async()=>{instBtn.blur();if(defPrompt){defPrompt.prompt();await defPrompt.userChoice;defPrompt=null;instBtn.style.display='none'}};
+if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
+  const swCode=`self.addEventListener('fetch',e=>e.respondWith(caches.open('bg-v1').then(c=>c.match(e.request).then(r=>r||fetch(e.request).then(res=>{c.put(e.request,res.clone());return res})))));`;
+  navigator.serviceWorker.register('data:application/javascript,'+encodeURIComponent(swCode)).catch(()=>{});
+}
+
+const c=document.getElementById('c'),x=c.getContext('2d'),P='#1a3a8a',R='#d92626',G='#1e8449',AC=window.AudioContext||window.webkitAudioContext,ZOOMS=[0.5,0.8,1.0,1.3];
+let W,H,ac=null,K={l:0,r:0},t0=0,p,plats,spikes,springs,genX,genY,erX,bestM=+(localStorage.bg_m||0),swapped=!!+localStorage.bg_sw,zIdx=+(localStorage.bg_z||2)%ZOOMS.length;
 const rsz=()=>{W=c.width=innerWidth;H=c.height=innerHeight};onresize=rsz;rsz();
-const wbl=(s)=>Math.sin(s*12.98+Math.floor(t0*8)*78.23)*0.4;
+const wbl=(s)=>Math.sin(s*12.98+Math.floor(t0*5)*78.23)*0.2;
 const sfx=(f1,f2,d=.14)=>{if(!ac)ac=new AC();if(ac.state=='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='square';o.frequency.setValueAtTime(f1,t);o.frequency.linearRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.07,t);g.gain.linearRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)};
 function applyBtns(){
   const bl=document.getElementById('bl'),br=document.getElementById('br'),bj=document.getElementById('bj');
@@ -28,12 +42,13 @@ function applyBtns(){
   else{bl.style.cssText='left:16px;right:auto';br.style.cssText='left:102px;right:auto';bj.style.cssText='right:16px;left:auto'}
 }
 applyBtns();
-document.getElementById('zm').textContent=`🔍 ${ZOOMS[zIdx].toFixed(1)}x`;
-document.getElementById('zm').onclick=()=>{zIdx=(zIdx+1)%3;localStorage.bg_z=zIdx;document.getElementById('zm').textContent=`🔍 ${ZOOMS[zIdx].toFixed(1)}x`};
-document.getElementById('swp').onclick=()=>{swapped=!swapped;localStorage.bg_sw=+swapped;applyBtns()};
+const zmBtn=document.getElementById('zm'),swpBtn=document.getElementById('swp');
+zmBtn.textContent=`🔍 ${ZOOMS[zIdx].toFixed(1)}x`;
+zmBtn.onclick=()=>{zmBtn.blur();zIdx=(zIdx+1)%ZOOMS.length;localStorage.bg_z=zIdx;zmBtn.textContent=`🔍 ${ZOOMS[zIdx].toFixed(1)}x`};
+swpBtn.onclick=()=>{swpBtn.blur();swapped=!swapped;localStorage.bg_sw=+swapped;applyBtns()};
 const bind=(id,fn)=>{const e=document.getElementById(id);e.onpointerdown=v=>{v.preventDefault();fn(1)};e.onpointerup=e.onpointercancel=v=>{v.preventDefault();fn(0)}};
 bind('bl',v=>K.l=v);bind('br',v=>K.r=v);bind('bj',v=>{if(v)jmp()});
-onkeydown=e=>{if(e.code=='ArrowLeft'||e.code=='KeyA')K.l=1;if(e.code=='ArrowRight'||e.code=='KeyD')K.r=1;if((e.code=='Space'||e.code=='ArrowUp'||e.code=='KeyW')&&!e.repeat)jmp()};
+onkeydown=e=>{if(e.code=='Space')e.preventDefault();if(e.code=='ArrowLeft'||e.code=='KeyA')K.l=1;if(e.code=='ArrowRight'||e.code=='KeyD')K.r=1;if((e.code=='Space'||e.code=='ArrowUp'||e.code=='KeyW')&&!e.repeat)jmp()};
 onkeyup=e=>{if(e.code=='ArrowLeft'||e.code=='KeyA')K.l=0;if(e.code=='ArrowRight'||e.code=='KeyD')K.r=0};
 function jmp(){if(p.j>0){p.vy=-430;p.fl=0;p.j--;if(p.j==0){p.sp=1;sfx(380,820)}else sfx(240,560)}}
 function spawnChunk(){
@@ -47,7 +62,7 @@ function spawnChunk(){
 function init(){
   t0=0;p={x:90,y:350,vx:0,vy:0,fl:0,d:1,j:2,sp:0,a:0,m:0};
   plats=[[220,450,420]];spikes=[];springs=[];genX=430;genY=420;erX=-450;
-  for(let i=0;i<10;i++)spawnChunk();
+  for(let i=0;i<15;i++)spawnChunk();
 }
 function die(){
   sfx(320,90,.28);
@@ -56,19 +71,19 @@ function die(){
 }
 function loop(now){
   const dt=Math.min(.05,(now-(loop.t||now))/1e3);loop.t=now;t0+=dt;
-  while(genX<p.x+1600)spawnChunk();
-  if(plats.length>25){plats.shift();if(spikes[0]&&spikes[0][0]<p.x-800)spikes.shift();if(springs[0]&&springs[0][0]<p.x-800)springs.shift()}
+  while(genX<p.x+2600)spawnChunk();
+  if(plats.length>35){plats.shift();if(spikes[0]&&spikes[0][0]<p.x-1000)spikes.shift();if(springs[0]&&springs[0][0]<p.x-1000)springs.shift()}
   p.vx=(K.r-K.l)*380;if(p.vx)p.d=Math.sign(p.vx);
   const py=p.y;p.vy+=980*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.fl=0;
   p.m=Math.max(p.m,Math.floor((p.x-90)/32));
-  if(p.m>35){erX=Math.max(erX+(190+Math.min(130,p.m*.22))*dt,p.x-520);if(p.x-erX<115){die();return}}
-  plats.forEach(b=>{if(p.vy>=0&&Math.abs(p.x-b[0])<=b[2]/2+10&&py+38<=b[1]-6&&p.y+38>=b[1]-8){p.y=b[1]-46;p.vy=0;p.fl=1;p.j=2;p.sp=0}});
-  springs.forEach(s=>{if(Math.abs(p.x-s[0])<26&&Math.abs(p.y+20-s[1])<24){p.vy=-720;p.j=1;p.sp=1;sfx(350,880)}});
-  spikes.forEach(s=>{if(Math.abs(p.x-s[0])<30&&Math.abs(p.y+20-s[1])<18)die()});
-  if(p.y>900)die();
+  if(p.m>35){erX=Math.max(erX+(190+Math.min(130,p.m*.22))*dt,p.x-520);if(p.x-erX<115){die();requestAnimationFrame(loop);return}}
+  for(let i=0;i<plats.length;i++){const b=plats[i];if(p.vy>=0&&Math.abs(p.x-b[0])<=b[2]/2+10&&py+38<=b[1]-6&&p.y+38>=b[1]-8){p.y=b[1]-46;p.vy=0;p.fl=1;p.j=2;p.sp=0}}
+  for(let i=0;i<springs.length;i++){const s=springs[i];if(Math.abs(p.x-s[0])<26&&Math.abs(p.y+20-s[1])<24){p.vy=-720;p.j=1;p.sp=1;sfx(350,880)}}
+  for(let i=0;i<spikes.length;i++){const s=spikes[i];if(Math.abs(p.x-s[0])<30&&Math.abs(p.y+20-s[1])<18){die();requestAnimationFrame(loop);return}}
+  if(p.y>900){die();requestAnimationFrame(loop);return}
   document.getElementById('st').textContent=`${p.m} м`;
   document.getElementById('rec').textContent=`Рекорд: ${Math.max(bestM,p.m)} м`;
-  const z=Math.max(.9,Math.min(2.6,(W/640)*ZOOMS[zIdx])),cx=p.x-W/z*.4,cy=p.y-H/z*.52;
+  const z=Math.max(.4,Math.min(2.6,(W/640)*ZOOMS[zIdx])),cx=p.x-W/z*.4,cy=p.y-H/z*.52;
   x.fillStyle='#fdfbf7';x.fillRect(0,0,W,H);x.strokeStyle='#cde0f5';x.lineWidth=1;x.beginPath();
   const st=32*z;for(let i=((-cx*z)%st+st)%st;i<W;i+=st){x.moveTo(i,0);x.lineTo(i,H)}
   for(let i=((-cy*z)%st+st)%st;i<H;i+=st){x.moveTo(0,i);x.lineTo(W,i)}x.stroke();
