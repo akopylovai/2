@@ -32,7 +32,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
 }
 
 const c=document.getElementById('c'),x=c.getContext('2d'),P='#1a3a8a',R='#d92626',G='#1e8449',AC=window.AudioContext||window.webkitAudioContext,ZOOMS=[0.5,0.8,1.0,1.3];
-let W,H,ac=null,K={l:0,r:0},t0=0,p,plats,spikes,springs,genX,genY,erX,bestM=+(localStorage.bg_m||0),swapped=!!+localStorage.bg_sw,zIdx=+(localStorage.bg_z||2)%ZOOMS.length;
+let W,H,ac=null,K={l:0,r:0},t0=0,p,plats,spikes,springs,genX,genY,erX,camY=160,bestM=+(localStorage.bg_m||0),swapped=!!+localStorage.bg_sw,zIdx=+(localStorage.bg_z||2)%ZOOMS.length;
 const rsz=()=>{W=c.width=innerWidth;H=c.height=innerHeight};onresize=rsz;rsz();
 const wbl=(s)=>Math.sin(s*12.98+Math.floor(t0*5)*78.23)*0.2;
 const sfx=(f1,f2,d=.14)=>{if(!ac)ac=new AC();if(ac.state=='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='square';o.frequency.setValueAtTime(f1,t);o.frequency.linearRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.07,t);g.gain.linearRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)};
@@ -60,7 +60,7 @@ function spawnChunk(){
   genX+=w/2;
 }
 function init(){
-  t0=0;p={x:90,y:350,vx:0,vy:0,fl:0,d:1,j:2,sp:0,a:0,m:0};
+  t0=0;p={x:90,y:350,vx:0,vy:0,fl:0,d:1,j:2,sp:0,a:0,m:0};camY=160;
   plats=[[220,450,420]];spikes=[];springs=[];genX=430;genY=420;erX=-450;
   for(let i=0;i<15;i++)spawnChunk();
 }
@@ -68,6 +68,30 @@ function die(){
   sfx(320,90,.28);
   if(p.m>bestM){bestM=p.m;localStorage.bg_m=bestM}
   init();
+}
+function drawNotes(cx,cy,z){
+  const sw=1152,sh=640,sc=Math.floor(cx/sw)-1,ec=Math.floor((cx+W/z)/sw)+1,sr=Math.floor(cy/sh)-1,er=Math.floor((cy+H/z)/sh)+1;
+  x.save();x.scale(z,z);x.translate(-cx,-cy);x.lineWidth=1.5;x.font='italic 16px Georgia,serif';
+  for(let col=sc;col<=ec;col++){
+    for(let row=sr;row<=er;row++){
+      const bx=col*sw,by=row*sh;
+      x.strokeStyle='rgba(26,58,138,.17)';x.fillStyle='rgba(26,58,138,.20)';
+      x.beginPath();x.moveTo(bx+96,by+224);x.lineTo(bx+256,by+224);x.moveTo(bx+176,by+256);x.lineTo(bx+176,by+96);
+      for(let i=-10;i<=10;i++){const px=bx+176+i*6,py=by+224-(i*i*36)*.025;i==-10?x.moveTo(px,py):x.lineTo(px,py)}
+      x.stroke();x.fillText('y = x²',bx+215,by+122);
+      x.beginPath();x.moveTo(bx+800,by+480);x.lineTo(bx+896,by+480);x.lineTo(bx+800,by+416);x.closePath();x.stroke();
+      x.fillText('a² + b² = c²',bx+790,by+504);
+      x.beginPath();x.arc(bx+544,by+448,32,0,7);x.moveTo(bx+544,by+448);x.lineTo(bx+570,by+430);x.stroke();
+      x.fillText('S = πR²',bx+518,by+500);
+      x.fillText('2x + 5 = 17  ⇒  x = 6',bx+384,by+124);
+      x.fillText('x² - 9 = 0  ⇒  x = ±3',bx+768,by+156);
+      x.fillText('E = mc²',bx+448,by+252);
+      x.fillText('sin²α + cos²α = 1',bx+128,by+444);
+      x.fillText('F = m · a',bx+736,by+284);
+      x.fillStyle='rgba(217,38,38,.24)';x.fillText('Д/З №4',bx+992,by+92);x.fillText('См.!',bx+64,by+92);
+    }
+  }
+  x.restore();
 }
 function loop(now){
   const dt=Math.min(.05,(now-(loop.t||now))/1e3);loop.t=now;t0+=dt;
@@ -83,10 +107,14 @@ function loop(now){
   if(p.y>900){die();requestAnimationFrame(loop);return}
   document.getElementById('st').textContent=`${p.m} м`;
   document.getElementById('rec').textContent=`Рекорд: ${Math.max(bestM,p.m)} м`;
-  const z=Math.max(.4,Math.min(2.6,(W/640)*ZOOMS[zIdx])),cx=p.x-W/z*.4,cy=p.y-H/z*.52;
+  const z=Math.max(.4,Math.min(2.6,(W/640)*ZOOMS[zIdx])),cx=p.x-W/z*.4;
+  const targetY=Math.min(260,p.y-H/z*.38);
+  camY+=(targetY-camY)*Math.min(1,dt*(p.fl?8:3.2));
+  const cy=camY;
   x.fillStyle='#fdfbf7';x.fillRect(0,0,W,H);x.strokeStyle='#cde0f5';x.lineWidth=1;x.beginPath();
   const st=32*z;for(let i=((-cx*z)%st+st)%st;i<W;i+=st){x.moveTo(i,0);x.lineTo(i,H)}
   for(let i=((-cy*z)%st+st)%st;i<H;i+=st){x.moveTo(0,i);x.lineTo(W,i)}x.stroke();
+  drawNotes(cx,cy,z);
   x.save();x.scale(z,z);x.translate(-cx,-cy);x.lineCap='round';x.lineJoin='round';
   x.strokeStyle=P;x.lineWidth=4;plats.forEach((b,idx)=>{x.beginPath();x.moveTo(b[0]-b[2]/2+wbl(idx),b[1]-8+wbl(idx+1));x.lineTo(b[0]+b[2]/2+wbl(idx+2),b[1]-8+wbl(idx+3));x.stroke()});
   x.strokeStyle=G;x.lineWidth=3;springs.forEach((s,idx)=>{x.strokeRect(s[0]-14+wbl(idx+4),s[1]-6+wbl(idx+5),28,14)});
