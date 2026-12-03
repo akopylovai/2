@@ -11,7 +11,7 @@
   #hud{position:fixed;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;color:#1a3a8a;font:bold 20px sans-serif;pointer-events:none}
   .hbtn{pointer-events:auto;border:2px solid #1a3a8a;background:rgba(237,245,255,.85);color:#1a3a8a;border-radius:6px;padding:4px 10px;font:bold 15px sans-serif;cursor:pointer}
   #inst{display:none;background:#1a3a8a;color:#fdfbf7}
-  .tb{position:fixed;bottom:18px;width:72px;height:72px;border-radius:50%;border:3px solid #1a3a8a;background:rgba(237,245,255,.55);color:#1a3a8a;font:bold 28px sans-serif;display:flex;align-items:center;justify-content:center}
+  .tb{position:fixed;bottom:22px;width:72px;height:72px;border-radius:50%;border:3px solid #1a3a8a;background:rgba(237,245,255,.55);color:#1a3a8a;font:bold 28px sans-serif;display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
@@ -38,8 +38,8 @@ const wbl=(s)=>Math.sin(s*12.98+Math.floor(t0*5)*78.23)*0.2;
 const sfx=(f1,f2,d=.14)=>{if(!ac)ac=new AC();if(ac.state=='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='square';o.frequency.setValueAtTime(f1,t);o.frequency.linearRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.07,t);g.gain.linearRampToValueAtTime(.001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)};
 function applyBtns(){
   const bl=document.getElementById('bl'),br=document.getElementById('br'),bj=document.getElementById('bj');
-  if(swapped){bj.style.cssText='left:16px;right:auto';bl.style.cssText='right:102px;left:auto';br.style.cssText='right:16px;left:auto'}
-  else{bl.style.cssText='left:16px;right:auto';br.style.cssText='left:102px;right:auto';bj.style.cssText='right:16px;left:auto'}
+  if(swapped){bj.style.cssText='left:72px;right:auto';bl.style.cssText='right:106px;left:auto';br.style.cssText='right:20px;left:auto'}
+  else{bl.style.cssText='left:20px;right:auto';br.style.cssText='left:106px;right:auto';bj.style.cssText='right:72px;left:auto'}
 }
 applyBtns();
 const zmBtn=document.getElementById('zm'),swpBtn=document.getElementById('swp');
